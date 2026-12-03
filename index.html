@@ -48,11 +48,13 @@ label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
 .progress>div{height:100%;background:var(--accent);border-radius:10px}
 .entry{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--line)}
 .entry:last-child{border:0}
+.packing-entry{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.packing-entry:active:not(:has(button:not(.check):active)){background:var(--input)}
 .entry strong,.entry p{overflow-wrap:anywhere}
 .entry p{margin:5px 0;font-size:12px;color:var(--muted)}
 .check{width:25px;height:25px;flex:0 0 25px;display:grid;place-items:center;padding:0;border:1px solid var(--muted);border-radius:50%;background:transparent}
 .check.done{background:var(--accent);color:var(--ink);border-color:var(--accent)}
-.crossed{text-decoration:line-through;color:var(--muted)}
+.crossed{color:var(--muted)}
 .full{width:100%;margin-top:12px}
 .empty{text-align:center;color:var(--muted);padding:20px 4px}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:8px 5px calc(8px + env(safe-area-inset-bottom));z-index:10}
@@ -91,7 +93,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:1px;ma
 <div class="eyebrow" id="tagline"></div>
 <section id="screen"></section>
 <div id="notice" role="status"></div>
-<footer>TRAVEL OS v1.1.2 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
+<footer>TRAVEL OS v1.1.3 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
 </main>
 <nav><div class="navinner" id="nav"></div></nav>
 <dialog id="modal"></dialog>
@@ -532,8 +534,8 @@ function packing(t){
  return `<div class="card"><h2>${tr("Packing List","持ち物リスト")}</h2><div class="metric">${done} / ${t.packing.length}</div>${progress(t.packing.length?done/t.packing.length*100:0)}
  <form id="packingForm"><label>${tr("Add an item","持ち物を追加")}</label><div class="row"><input name="name" required maxlength="200" placeholder="${tr("Passport, charger...","パスポート、充電器…")}"><button class="primary" type="submit">+</button></div></form>
  ${btn(tr("Add essentials","必需品を一括追加"),'data-action="essentials"',"full")}
- </div><div class="card">${t.packing.length?t.packing.map(x=>`<div class="entry">
- <button class="check ${x.done?"done":""}" aria-label="${tr("Toggle item","完了切替")}" data-action="togglePacking" data-id="${esc(x.id)}">${x.done?"✓":""}</button>
+ </div><div class="card">${t.packing.length?t.packing.map(x=>`<div class="entry packing-entry" data-packing-id="${esc(x.id)}">
+ <button class="check ${x.done?"done":""}" aria-label="${esc(x.name)}" aria-pressed="${!!x.done}" data-action="togglePacking" data-id="${esc(x.id)}">${x.done?"✓":""}</button>
  <strong class="grow ${x.done?"crossed":""}">${esc(x.name)}</strong>
  ${itemButtons("packing",x.id)}
  </div>`).join(""):empty("No items yet.","持ち物が未登録です。")}</div>`;
@@ -648,7 +650,11 @@ $("lang").onclick=language;
 $("theme").onclick=theme;
 document.addEventListener("click",e=>{
  const b=e.target.closest("button[data-action],button[data-tab]");
- if(!b)return;
+ if(!b){
+ const row=e.target.closest(".packing-entry[data-packing-id]");
+ if(row){const t=trip();const x=t?.packing.find(x=>x.id===row.dataset.packingId);if(x){x.done=!x.done;update()}}
+ return;
+ }
  if(b.dataset.tab){navTo(b.dataset.tab);return}
  const a=b.dataset.action,id=b.dataset.id,type=b.dataset.type,t=trip();
  if(a==="language")language();
