@@ -1,0 +1,342 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101216">
+<title>TRAVEL OS</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101216;--card:#1c2028;--input:#272d37;--text:#f5f6f8;--muted:#a2abba;--line:#343b46;--accent:#78d7b6;--ink:#10251e}
+body.light{color-scheme:light;--bg:#f1f4f7;--card:#fff;--input:#edf1f5;--text:#17212d;--muted:#657180;--line:#dce2e8;--accent:#a2dfc9;--ink:#123b2d}
+body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:620px;margin:auto;padding:22px 16px 110px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+h1{font-size:29px;letter-spacing:2px;margin:0;font-weight:850}
+h2{font-size:20px;margin:0 0 14px}
+h3{font-size:15px;margin:0 0 10px}
+p{line-height:1.5}
+small,.muted{color:var(--muted)}
+.eyebrow{font-size:11px;letter-spacing:1.6px;font-weight:700;color:var(--muted)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:11px;padding:12px;background:var(--input);color:var(--text);font-weight:650}
+button.primary{background:var(--accent);color:var(--ink)}
+button.danger{color:#ef8585}
+button.mini{font-size:12px;padding:9px 11px}
+input,select,textarea{display:block;width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--input);color:var(--text);outline:none;font-size:16px}
+input[type=date],input[type=time]{min-height:47px}
+textarea{resize:vertical;min-height:88px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0}
+.row{display:flex;align-items:center;gap:8px}
+.row>*{min-width:0}
+.between{justify-content:space-between}
+.grow{flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{font-size:25px;font-weight:750;overflow-wrap:anywhere;margin:8px 0}
+.progress{height:6px;border-radius:10px;background:var(--line);overflow:hidden;margin:12px 0 5px}
+.progress>div{height:100%;background:var(--accent);border-radius:10px}
+.entry{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--line)}
+.entry:last-child{border:0}
+.entry strong,.entry p{overflow-wrap:anywhere}
+.entry p{margin:5px 0;font-size:12px;color:var(--muted)}
+.check{width:25px;height:25px;flex:0 0 25px;display:grid;place-items:center;padding:0;border:1px solid var(--muted);border-radius:50%;background:transparent}
+.check.done{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.crossed{text-decoration:line-through;color:var(--muted)}
+.full{width:100%;margin-top:12px}
+.empty{text-align:center;color:var(--muted);padding:20px 4px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:8px 5px calc(8px + env(safe-area-inset-bottom));z-index:10}
+.navinner{display:flex;max-width:620px;margin:auto;gap:3px}
+nav button{flex:1;padding:10px 2px;background:transparent;color:var(--muted);font-size:10px}
+nav button.active{background:var(--input);color:var(--text)}
+nav svg{display:block;margin:0 auto 5px;width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+dialog{width:calc(100% - 30px);max-width:430px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:18px;padding:20px}
+dialog::backdrop{background:#0009}
+footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:1px;margin-top:28px}
+#notice{font-size:12px;color:var(--muted);margin-top:8px}
+.hero{font-size:32px;font-weight:800;overflow-wrap:anywhere;margin:12px 0 5px}
+@media(max-width:360px){h1{font-size:25px}.metric{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>TRAVEL OS</h1>
+<div class="row">
+<button class="mini" id="lang"></button>
+<button class="mini" id="theme"></button>
+</div>
+</header>
+<div class="eyebrow" id="tagline"></div>
+<section id="screen"></section>
+<div id="notice" role="status"></div>
+<footer>TRAVEL OS v1.0 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
+</main>
+<nav><div class="navinner" id="nav"></div></nav>
+<dialog id="modal"></dialog>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden style="display:none">
+<script>
+"use strict";
+const KEY="travel-os-v1";
+const $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+const fresh=()=>({lang:"en",theme:"dark",active:null,trips:[]});
+let state=fresh(),saveError=false;
+try{
+ const raw=localStorage.getItem(KEY);
+ if(raw){
+ const parsed=JSON.parse(raw);
+ if(valid(parsed))state=parsed;
+ }
+}catch(e){saveError=true}
+let tab="overview";
+function valid(s){
+ return !!s&&["en","ja"].includes(s.lang)&&["dark","light"].includes(s.theme)&&Array.isArray(s.trips)&&s.trips.every(t=>t&&typeof t.id==="string"&&typeof t.name==="string"&&typeof t.currency==="string"&&Array.isArray(t.packing)&&Array.isArray(t.expenses)&&Array.isArray(t.itinerary)&&t.packing.every(x=>x&&typeof x.id==="string"&&typeof x.name==="string")&&t.expenses.every(x=>x&&typeof x.id==="string"&&typeof x.name==="string"&&Number.isFinite(Number(x.amount)))&&t.itinerary.every(x=>x&&typeof x.id==="string"&&typeof x.name==="string"));
+}
+const tr=(en,ja)=>state.lang==="ja"?ja:en;
+function esc(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(state));saveError=false}
+ catch(e){saveError=true}
+}
+function trip(){return state.trips.find(t=>t.id===state.active)||state.trips[0]}
+function update(){save();render()}
+function money(n,t){
+ try{return new Intl.NumberFormat(state.lang==="ja"?"ja-JP":"en-US",{style:"currency",currency:t.currency,maximumFractionDigits:2}).format(n)}
+ catch(e){return t.currency+" "+Number(n).toLocaleString()}
+}
+function today(){
+ const d=new Date();
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+}
+function days(a,b){
+ return Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/86400000);
+}
+function dateText(v){
+ if(!v)return "—";
+ const d=new Date(v+"T00:00:00");
+ return isNaN(d)?v:d.toLocaleDateString(state.lang==="ja"?"ja-JP":"en-US",{year:"numeric",month:"short",day:"numeric"});
+}
+const icons={
+ overview:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ packing:'<rect x="5" y="6" width="14" height="15" rx="3"/><path d="M9 6V3h6v3M9 10v7m6-7v7"/>',
+ budget:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-7v5h7M16 12.5h.1"/>',
+ itinerary:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M19 5l-3 3m-8 8-3 3"/><circle cx="12" cy="12" r="8"/>'
+};
+function navTo(v){tab=v;render();window.scrollTo(0,0)}
+function btn(text,action,cls=""){
+ return `<button class="${cls}" ${action}>${esc(text)}</button>`;
+}
+function progress(v){
+ return `<div class="progress"><div style="width:${Math.max(0,Math.min(100,v||0))}%"></div></div>`;
+}
+function empty(en,ja){
+ return `<div class="empty">${esc(tr(en,ja))}</div>`;
+}
+function render(){
+ document.documentElement.lang=state.lang;
+ document.body.classList.toggle("light",state.theme==="light");
+ document.querySelector('meta[name="theme-color"]').content=state.theme==="light"?"#f1f4f7":"#101216";
+ $("lang").textContent=state.lang==="en"?"日本語":"EN";
+ $("theme").textContent=state.theme==="dark"?tr("Light","ライト"):tr("Dark","ダーク");
+ $("tagline").textContent=tr("YOUR ENTIRE TRIP, IN ONE PLACE.","旅行に必要なすべてを、ひとつの場所で。");
+ const tabs=[["overview",tr("Overview","概要")],["packing",tr("Packing","持ち物")],["budget",tr("Budget","予算")],["itinerary",tr("Itinerary","旅程")],["settings",tr("Settings","設定")]];
+ $("nav").innerHTML=tabs.map(([id,label])=>`<button class="${tab===id?"active":""}" data-tab="${id}"><svg viewBox="0 0 24 24">${icons[id]}</svg>${esc(label)}</button>`).join("");
+ $("notice").textContent=saveError?tr("Local storage is unavailable. Export a backup.","端末への保存ができません。バックアップを作成してください。"):tr("Data stays on this device.","データはこの端末に保存されます。");
+ const t=trip();
+ if(tab==="settings"){$("screen").innerHTML=settings();return}
+ if(!t){
+ $("screen").innerHTML=`<div class="card"><div class="eyebrow">${tr("YOUR NEXT ADVENTURE","次の旅へ")}</div><div class="hero">${tr("Where to next?","次はどこへ？")}</div><p class="muted">${tr("Create your first trip and organize everything in one place.","最初の旅行を登録して、持ち物・予算・旅程を一元管理しましょう。")}</p>${btn(tr("+ Create a trip","+ 旅行を登録"),'data-action="newTrip"',"primary full")}</div>`;
+ return;
+ }
+ const chooser=`<div class="row" style="margin-top:18px"><select id="tripSelect" class="grow">${state.trips.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select>${btn("+",'data-action="newTrip"')}</div>`;
+ $("screen").innerHTML=chooser+({overview,packing,budget,itinerary}[tab]||overview)(t);
+}
+function spent(t){return t.expenses.reduce((a,b)=>a+Number(b.amount||0),0)}
+function overview(t){
+ const total=t.packing.length,done=t.packing.filter(x=>x.done).length;
+ const pct=total?Math.round(done/total*100):0;
+ const cost=spent(t),limit=Number(t.budget)||0,bp=limit?Math.round(cost/limit*100):0;
+ const d=t.start?days(today(),t.start):null;
+ const countdown=d===null?"—":d>0?d+" "+tr(d===1?"day":"days","日"):d===0?tr("Today","今日"):t.end&&days(today(),t.end)<0?tr("Completed","旅行終了"):tr("In progress","旅行中");
+ return `<div class="card">
+ <div class="row between"><div class="eyebrow">${tr("YOUR NEXT ADVENTURE","あなたの旅行")}</div>${btn(tr("Edit","編集"),'data-action="editTrip"',"mini")}</div>
+ <div class="hero">${esc(t.name)}</div>
+ <p class="muted">${esc(dateText(t.start))} — ${esc(dateText(t.end))}</p>
+ <div class="eyebrow">${tr("UNTIL DEPARTURE","出発まで")}</div>
+ <div class="metric">${esc(countdown)}</div>
+ </div>
+ <div class="grid">
+ <div class="card" style="margin:0"><div class="eyebrow">${tr("BUDGET","予算")}</div><div class="metric">${esc(money(limit,t))}</div><small>${esc(money(cost,t))} ${tr("spent","支出済み")}</small>${progress(bp)}<small>${bp}%</small></div>
+ <div class="card" style="margin:0"><div class="eyebrow">${tr("PACKING","持ち物")}</div><div class="metric">${done} / ${total}</div><small>${pct}% ${tr("ready","準備完了")}</small>${progress(pct)}</div>
+ </div>
+ <div class="card"><div class="row between"><h3>${tr("Itinerary","旅程")}</h3>${btn(tr("View","表示"),'data-tab="itinerary"',"mini")}</div><div class="metric">${t.itinerary.length}</div><small>${tr("Planned activities","登録済みの予定")}</small></div>
+ ${t.notes?`<div class="card"><h3>${tr("Trip notes","旅行メモ")}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(t.notes)}</p></div>`:""}`;
+}
+function packing(t){
+ const done=t.packing.filter(x=>x.done).length;
+ return `<div class="card"><h2>${tr("Packing List","持ち物リスト")}</h2><div class="metric">${done} / ${t.packing.length}</div>${progress(t.packing.length?done/t.packing.length*100:0)}
+ <form id="packingForm"><label>${tr("Add an item","持ち物を追加")}</label><div class="row"><input name="name" required maxlength="200" placeholder="${tr("Passport, charger...","パスポート、充電器…")}"><button class="primary" type="submit">+</button></div></form>
+ ${btn(tr("Add essentials","必需品を一括追加"),'data-action="essentials"',"full")}
+ </div><div class="card">${t.packing.length?t.packing.map(x=>`<div class="entry">
+ <button class="check ${x.done?"done":""}" aria-label="${tr("Toggle item","完了切替")}" data-action="togglePacking" data-id="${esc(x.id)}">${x.done?"✓":""}</button>
+ <strong class="grow ${x.done?"crossed":""}">${esc(x.name)}</strong>
+ ${itemButtons("packing",x.id)}
+ </div>`).join(""):empty("No items yet.","持ち物が未登録です。")}</div>`;
+}
+function itemButtons(type,id){
+ return `<button class="mini" data-action="editItem" data-type="${type}" data-id="${esc(id)}">${tr("Edit","編集")}</button><button class="mini danger" aria-label="${tr("Delete","削除")}" data-action="deleteItem" data-type="${type}" data-id="${esc(id)}">×</button>`;
+}
+function budget(t){
+ const limit=Number(t.budget)||0,cost=spent(t);
+ return `<div class="card"><div class="row between"><h2>${tr("Budget","予算管理")}</h2>${btn(tr("Edit budget","予算編集"),'data-action="editTrip"',"mini")}</div>
+ <div class="eyebrow">${tr("REMAINING","残額")}</div><div class="hero" style="${cost>limit?"color:#ef8585":""}">${esc(money(limit-cost,t))}</div>
+ ${progress(limit?cost/limit*100:0)}
+ <div class="grid"><div><small>${tr("Total budget","総予算")}</small><p>${esc(money(limit,t))}</p></div><div><small>${tr("Total spent","総支出")}</small><p>${esc(money(cost,t))}</p></div></div>
+ </div><div class="card"><h3>${tr("Add expense","支出を登録")}</h3>
+ <form id="expenseForm">
+ <label>${tr("Expense name","支出名")}</label><input name="name" required maxlength="200" placeholder="${tr("Flight, hotel, food...","航空券、ホテル、食事…")}">
+ <div class="grid"><div><label>${tr("Amount","金額")} (${esc(t.currency)})</label><input type="number" name="amount" required min="0.01" step="0.01" inputmode="decimal"></div><div><label>${tr("Date","日付")}</label><input type="date" name="date" value="${today()}"></div></div>
+ <button type="submit" class="primary full">${tr("Add expense","支出を追加")}</button></form></div>
+ <div class="card"><h3>${tr("Expenses","支出履歴")}</h3>${t.expenses.length?t.expenses.map(x=>`<div class="entry"><div class="grow"><strong>${esc(x.name)}</strong><p>${esc(dateText(x.date))}</p><strong>${esc(money(Number(x.amount),t))}</strong></div>${itemButtons("expenses",x.id)}</div>`).join(""):empty("No expenses yet.","支出が未登録です。")}</div>`;
+}
+function itinerary(t){
+ const list=[...t.itinerary].sort((a,b)=>((a.date||"")+" "+(a.time||"")).localeCompare((b.date||"")+" "+(b.time||"")));
+ return `<div class="card"><div class="row between"><h2>${tr("Itinerary","旅程")}</h2>${btn("+",'data-action="newActivity"',"primary")}</div>
+ <small>${tr("Organize your trip, day by day.","旅行中の予定を日付ごとに管理。")}</small></div>
+ <div class="card">${list.length?list.map((x,i)=>`${i===0||list[i-1].date!==x.date?`<div class="eyebrow" style="margin-top:15px">${esc(dateText(x.date))}</div>`:""}<div class="entry"><div class="grow"><small>${esc(x.time||"")}</small><p style="font-size:16px;color:var(--text);font-weight:700">${esc(x.name)}</p><p>${esc(x.location||"")}</p>${x.notes?`<p style="white-space:pre-wrap">${esc(x.notes)}</p>`:""}</div>${itemButtons("itinerary",x.id)}</div>`).join(""):empty("No activities yet.","予定が未登録です。")}</div>`;
+}
+function settings(){
+ return `<div class="card"><h2>${tr("Settings","設定")}</h2><div class="entry between"><span>${tr("Language","言語")}</span>${btn(state.lang==="en"?"日本語":"English",'data-action="language"')}</div><div class="entry between"><span>${tr("Appearance","表示モード")}</span>${btn(state.theme==="dark"?tr("Light","ライト"):tr("Dark","ダーク"),'data-action="theme"')}</div></div>
+ <div class="card"><h2>${tr("My Trips","旅行一覧")}</h2>${state.trips.map(t=>`<div class="entry"><div class="grow"><strong>${esc(t.name)}</strong><p>${esc(dateText(t.start))}</p></div><button class="mini" data-action="openTrip" data-id="${esc(t.id)}">${tr("Open","開く")}</button><button class="mini danger" data-action="deleteTrip" data-id="${esc(t.id)}">${tr("Delete","削除")}</button></div>`).join("")}${btn(tr("+ Create a trip","+ 旅行を登録"),'data-action="newTrip"',"primary full")}</div>
+ <div class="card"><h2>${tr("Backup","バックアップ")}</h2><p class="muted">${tr("Export your data before clearing browser storage or changing devices.","ブラウザのデータ削除や機種変更前にバックアップしてください。")}</p>${btn(tr("Export data","データ書き出し"),'data-action="export"',"full")}${btn(tr("Restore data","データ復元"),'data-action="restore"',"full")}</div>`;
+}
+function dialog(title,body,handler){
+ $("modal").innerHTML=`<h2>${esc(title)}</h2><form id="modalForm">${body}<div class="grid" style="margin-top:18px"><button type="button" data-action="close">${tr("Cancel","キャンセル")}</button><button type="submit" class="primary">${tr("Save","保存")}</button></div></form>`;
+ $("modal").showModal();
+ $("modalForm").onsubmit=e=>{
+ e.preventDefault();
+ if(handler(Object.fromEntries(new FormData(e.currentTarget)))!==false){
+ $("modal").close();update();
+ }
+ };
+}
+function field(label,name,value="",type="text",extra=""){
+ return `<label>${esc(label)}</label><input type="${type}" name="${name}" value="${esc(value)}" ${extra}>`;
+}
+function tripDialog(t){
+ const currencies=["USD","JPY","EUR","GBP","PHP","KRW","THB","TWD","SGD","AUD","CAD","CNY","HKD","IDR","VND","MYR","INR","CHF","NZD","MXN"];
+ const old=t||{};
+ dialog(tr(t?"Edit trip":"Create a trip",t?"旅行を編集":"旅行を登録"),
+ field(tr("Destination or trip name","行き先・旅行名"),"name",old.name,"text","required maxlength='200'")+
+ `<div class="grid"><div>${field(tr("Departure","出発日"),"start",old.start,"date","required")}</div><div>${field(tr("Return","帰着日"),"end",old.end,"date")}</div></div>`+
+ `<label>${tr("Currency","通貨")}</label><select name="currency">${currencies.map(c=>`<option ${c===(old.currency||"USD")?"selected":""}>${c}</option>`).join("")}</select>`+
+ field(tr("Total budget","総予算"),"budget",old.budget??0,"number","min='0' step='0.01' required")+
+ `<label>${tr("Notes","メモ")}</label><textarea name="notes">${esc(old.notes)}</textarea>`,
+ f=>{
+ if(f.end&&f.end<f.start){alert(tr("Return must be on or after departure.","帰着日は出発日以降にしてください。"));return false}
+ if(!f.name.trim())return false;
+ if(t&&t.currency!==f.currency&&t.expenses.length&&!confirm(tr("Changing currency does not convert existing amounts. Continue?","通貨を変更しても登録済みの金額は換算されません。続けますか？")))return false;
+ const values={...f,name:f.name.trim(),budget:Number(f.budget)};
+ if(t)Object.assign(t,values);
+ else{const n={id:uid(),...values,packing:[],expenses:[],itinerary:[]};state.trips.push(n);state.active=n.id}
+ tab="overview";
+ });
+}
+function activityDialog(x){
+ const t=trip(),old=x||{};
+ dialog(tr(x?"Edit activity":"Add activity",x?"予定を編集":"予定を追加"),
+ field(tr("Activity","予定名"),"name",old.name,"text","required maxlength='200'")+
+ `<div class="grid"><div>${field(tr("Date","日付"),"date",old.date||t.start||today(),"date","required")}</div><div>${field(tr("Time","時刻"),"time",old.time,"time")}</div></div>`+
+ field(tr("Location","場所"),"location",old.location)+
+ `<label>${tr("Notes","メモ")}</label><textarea name="notes">${esc(old.notes)}</textarea>`,
+ f=>{
+ if(!f.name.trim())return false;
+ f.name=f.name.trim();
+ if(x)Object.assign(x,f);else t.itinerary.push({id:uid(),...f});
+ });
+}
+function editItem(type,id){
+ const x=trip()[type].find(a=>a.id===id);
+ if(!x)return;
+ if(type==="itinerary"){activityDialog(x);return}
+ dialog(tr("Edit item","項目を編集"),
+ field(tr("Name","名前"),"name",x.name,"text","required maxlength='200'")+
+ (type==="expenses"?field(tr("Amount","金額"),"amount",x.amount,"number","required min='0.01' step='0.01'")+field(tr("Date","日付"),"date",x.date,"date"):""),
+ f=>{
+ if(!f.name.trim())return false;
+ f.name=f.name.trim();
+ if(type==="expenses")f.amount=Number(f.amount);
+ Object.assign(x,f);
+ });
+}
+function language(){state.lang=state.lang==="en"?"ja":"en";update()}
+function theme(){state.theme=state.theme==="dark"?"light":"dark";update()}
+$("lang").onclick=language;
+$("theme").onclick=theme;
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button[data-action],button[data-tab]");
+ if(!b)return;
+ if(b.dataset.tab){navTo(b.dataset.tab);return}
+ const a=b.dataset.action,id=b.dataset.id,type=b.dataset.type,t=trip();
+ if(a==="language")language();
+ if(a==="theme")theme();
+ if(a==="newTrip")tripDialog();
+ if(a==="editTrip")tripDialog(t);
+ if(a==="close")$("modal").close();
+ if(a==="newActivity")activityDialog();
+ if(a==="togglePacking"){
+ const x=t.packing.find(x=>x.id===id);if(x){x.done=!x.done;update()}
+ }
+ if(a==="editItem")editItem(type,id);
+ if(a==="deleteItem"&&confirm(tr("Delete this item?","この項目を削除しますか？"))){t[type]=t[type].filter(x=>x.id!==id);update()}
+ if(a==="essentials"){
+ const names=state.lang==="en"?["Passport","Flight tickets","Phone","Charger","Travel adapter","Wallet","Medication","Toiletries","Clothes","Travel insurance"]:["パスポート","航空券","スマートフォン","充電器","変換プラグ","財布","薬","洗面用品","衣類","旅行保険"];
+ names.forEach(name=>{if(!t.packing.some(x=>x.name===name))t.packing.push({id:uid(),name,done:false})});update();
+ }
+ if(a==="openTrip"){state.active=id;tab="overview";update()}
+ if(a==="deleteTrip"&&confirm(tr("Delete this trip and all its data?","旅行とすべての登録データを削除しますか？"))){
+ state.trips=state.trips.filter(x=>x.id!==id);
+ if(state.active===id)state.active=state.trips[0]?.id||null;
+ update();
+ }
+ if(a==="export"){
+ const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;link.download="travel-os-backup-"+today()+".json";
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ if(a==="restore")$("restoreFile").click();
+});
+document.addEventListener("change",e=>{
+ if(e.target.id==="tripSelect"){state.active=e.target.value;update()}
+});
+document.addEventListener("submit",e=>{
+ if(!["packingForm","expenseForm"].includes(e.target.id))return;
+ e.preventDefault();
+ const t=trip(),f=Object.fromEntries(new FormData(e.target));
+ if(!t||!f.name.trim())return;
+ if(e.target.id==="packingForm")t.packing.push({id:uid(),name:f.name.trim(),done:false});
+ else t.expenses.push({id:uid(),name:f.name.trim(),amount:Number(f.amount),date:f.date});
+ update();
+});
+$("restoreFile").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+ const data=JSON.parse(await file.text());
+ if(!valid(data))throw Error("Invalid");
+ if(confirm(tr("Replace current data with this backup?","現在のデータをバックアップで上書きしますか？"))){state=data;tab="overview";update()}
+ }catch(err){alert(tr("Invalid backup file.","無効なバックアップファイルです。"))}
+ e.target.value="";
+};
+render();
+</script>
+</body>
+</html>
