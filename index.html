@@ -29,6 +29,12 @@ input,select,textarea{display:block;width:100%;min-width:0;padding:12px;border:1
 input[type=date],input[type=time]{min-height:47px;min-width:0;max-width:100%;width:100%;-webkit-appearance:none;appearance:none}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{min-width:0;text-align:left}
 .grid>div{min-width:0;max-width:100%}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.date-field{position:relative;min-width:0}
+.date-hint{position:absolute;left:12px;right:8px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-size:13px;white-space:nowrap;overflow:hidden}
+.date-field:not(.is-empty) .date-hint,.date-field:focus-within .date-hint{display:none}
+.date-field.is-empty:not(:focus-within) input{color:transparent}
+.date-field.is-empty:not(:focus-within) input::-webkit-datetime-edit{color:transparent}
 textarea{resize:vertical;min-height:88px}
 label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0}
@@ -85,7 +91,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:1px;ma
 <div class="eyebrow" id="tagline"></div>
 <section id="screen"></section>
 <div id="notice" role="status"></div>
-<footer>TRAVEL OS v1.1.1 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
+<footer>TRAVEL OS v1.1.2 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
 </main>
 <nav><div class="navinner" id="nav"></div></nav>
 <dialog id="modal"></dialog>
@@ -544,7 +550,7 @@ function budget(t){
  </div><div class="card"><h3>${tr("Add expense","支出を登録")}</h3>
  <form id="expenseForm">
  <label>${tr("Expense name","支出名")}</label><input name="name" required maxlength="200" placeholder="${tr("Flight, hotel, food...","航空券、ホテル、食事…")}">
- <div class="grid"><div><label>${tr("Amount","金額")} (${esc(t.currency)})</label><input type="number" name="amount" required min="0.01" step="0.01" inputmode="decimal"></div><div><label>${tr("Date","日付")}</label><input type="date" name="date" value="${today()}"></div></div>
+ <div class="grid"><div><label>${tr("Amount","金額")} (${esc(t.currency)})</label><input type="number" name="amount" required min="0.01" step="0.01" inputmode="decimal" placeholder="${tr("0.00","0")}"></div><div><label>${tr("Date","日付")}</label><input type="date" name="date" value="${today()}"></div></div>
  <button type="submit" class="primary full">${tr("Add expense","支出を追加")}</button></form></div>
  <div class="card"><h3>${tr("Expenses","支出履歴")}</h3>${t.expenses.length?t.expenses.map(x=>`<div class="entry"><div class="grow"><strong>${esc(x.name)}</strong><p>${esc(dateText(x.date))}</p><strong>${esc(money(Number(x.amount),t))}</strong></div>${itemButtons("expenses",x.id)}</div>`).join(""):empty("No expenses yet.","支出が未登録です。")}</div>`;
 }
@@ -569,9 +575,20 @@ function dialog(title,body,handler){
  }
  };
 }
-function field(label,name,value="",type="text",extra=""){
- return `<label>${esc(label)}</label><input type="${type}" name="${name}" value="${esc(value)}" ${extra}>`;
+function field(label,name,value="",type="text",extra="",placeholder=""){
+ const input=`<input type="${type}" name="${name}" value="${esc(value)}" ${extra}${placeholder?` placeholder="${esc(placeholder)}"`:""}>`;
+ if(type==="date"||type==="time"){
+ const hint=type==="date"?tr("YYYY / MM / DD","年 / 月 / 日"):tr("HH : MM","時 : 分");
+ return `<label>${esc(label)}</label><div class="date-field ${value?"":"is-empty"}">${input}<span class="date-hint" aria-hidden="true">${esc(hint)}</span></div>`;
+ }
+ return `<label>${esc(label)}</label>${input}`;
 }
+function updateDateHint(e){
+ const wrap=e.target.closest(".date-field");
+ if(wrap&&e.target.matches("input"))wrap.classList.toggle("is-empty",!e.target.value);
+}
+document.addEventListener("input",updateDateHint);
+document.addEventListener("change",updateDateHint);
 function tripDialog(t){
  const old=t||{};
  const currencies=[...new Set(["USD","JPY","EUR","GBP","PHP","KRW","THB","TWD","SGD","AUD","CAD","CNY","HKD","IDR","VND","MYR","INR","CHF","NZD","MXN",...Object.keys(currencyGroups),...(old.currency?[old.currency]:[])])];
@@ -579,11 +596,11 @@ function tripDialog(t){
  picked=Array.isArray(old.destinations)?old.destinations.map(p=>({...p})):[];
  dialog(tr(t?"Edit trip":"Create a trip",t?"旅行を編集":"旅行を登録"),
  pickerHTML()+
- field(tr("Destination or trip name","行き先・旅行名"),"name",old.name,"text","required maxlength='200'")+
+ field(tr("Destination or trip name","行き先・旅行名"),"name",old.name,"text","required maxlength='200'",tr("e.g. Trip to Japan","例：京都旅行"))+
  `<div class="grid"><div>${field(tr("Departure","出発日"),"start",old.start,"date","required")}</div><div>${field(tr("Return","帰着日"),"end",old.end,"date")}</div></div>`+
  `<label>${tr("Currency","通貨")}</label><select name="currency">${currencies.map(c=>`<option value="${esc(c)}" ${c===(old.currency||"USD")?"selected":""}>${esc(c)}</option>`).join("")}</select>`+
  field(tr("Total budget","総予算"),"budget",old.budget??0,"number","min='0' step='0.01' required")+
- `<label>${tr("Notes","メモ")}</label><textarea name="notes">${esc(old.notes)}</textarea>`,
+ `<label>${tr("Notes","メモ")}</label><textarea name="notes" placeholder="${tr("Add notes about your trip...","旅行に関するメモを入力…")}">${esc(old.notes)}</textarea>`,
  f=>{
  if(f.end&&f.end<f.start){alert(tr("Return must be on or after departure.","帰着日は出発日以降にしてください。"));return false}
  if(!f.name.trim())return false;
@@ -601,10 +618,10 @@ function tripDialog(t){
 function activityDialog(x){
  const t=trip(),old=x||{};
  dialog(tr(x?"Edit activity":"Add activity",x?"予定を編集":"予定を追加"),
- field(tr("Activity","予定名"),"name",old.name,"text","required maxlength='200'")+
+ field(tr("Activity","予定名"),"name",old.name,"text","required maxlength='200'",tr("e.g. Visit the Eiffel Tower","例：東京タワー観光"))+
  `<div class="grid"><div>${field(tr("Date","日付"),"date",old.date||t.start||today(),"date","required")}</div><div>${field(tr("Time","時刻"),"time",old.time,"time")}</div></div>`+
- field(tr("Location","場所"),"location",old.location)+
- `<label>${tr("Notes","メモ")}</label><textarea name="notes">${esc(old.notes)}</textarea>`,
+ field(tr("Location","場所"),"location",old.location,"text","",tr("e.g. Paris, France","例：東京都港区"))+
+ `<label>${tr("Notes","メモ")}</label><textarea name="notes" placeholder="${tr("Add notes about your trip...","旅行に関するメモを入力…")}">${esc(old.notes)}</textarea>`,
  f=>{
  if(!f.name.trim())return false;
  f.name=f.name.trim();
@@ -616,8 +633,8 @@ function editItem(type,id){
  if(!x)return;
  if(type==="itinerary"){activityDialog(x);return}
  dialog(tr("Edit item","項目を編集"),
- field(tr("Name","名前"),"name",x.name,"text","required maxlength='200'")+
- (type==="expenses"?field(tr("Amount","金額"),"amount",x.amount,"number","required min='0.01' step='0.01'")+field(tr("Date","日付"),"date",x.date,"date"):""),
+ field(tr("Name","名前"),"name",x.name,"text","required maxlength='200'",tr("Enter a name","名前を入力"))+
+ (type==="expenses"?field(tr("Amount","金額"),"amount",x.amount,"number","required min='0.01' step='0.01'",tr("0.00","0"))+field(tr("Date","日付"),"date",x.date,"date"):""),
  f=>{
  if(!f.name.trim())return false;
  f.name=f.name.trim();
