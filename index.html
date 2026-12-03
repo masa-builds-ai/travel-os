@@ -52,11 +52,22 @@ nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px
 nav button{flex:1;padding:10px 2px;background:transparent;color:var(--muted);font-size:10px}
 nav button.active{background:var(--input);color:var(--text)}
 nav svg{display:block;margin:0 auto 5px;width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-dialog{width:calc(100% - 30px);max-width:430px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:18px;padding:20px}
+dialog{width:calc(100% - 30px);max-width:430px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:18px;padding:20px;max-height:88dvh;overflow:auto}
 dialog::backdrop{background:#0009}
 footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:1px;margin-top:28px}
 #notice{font-size:12px;color:var(--muted);margin-top:8px}
 .hero{font-size:32px;font-weight:800;overflow-wrap:anywhere;margin:12px 0 5px}
+.destination-list{max-height:34dvh;overflow-y:auto;margin-top:10px;overscroll-behavior:contain}
+.destination-row{display:flex;align-items:center;gap:10px;background:var(--input);border-radius:11px;padding:4px;margin:6px 0}
+.destination-row button{background:transparent;text-align:left}
+.destination-row .destination-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.destination-row small{display:block;margin-top:4px;font-weight:400}
+.destination-row .add-place{min-width:40px;text-align:center;color:var(--accent);font-size:20px}
+.destination-row .selected{background:var(--accent);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{font-size:12px;padding:8px 10px}
+.destination-search{position:sticky;top:-20px;background:var(--card);padding:8px 0;z-index:2}
+#destinationBreadcrumb{font-size:12px;color:var(--muted);margin:8px 0}
 @media(max-width:360px){h1{font-size:25px}.metric{font-size:20px}}
 </style>
 </head>
@@ -72,7 +83,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:1px;ma
 <div class="eyebrow" id="tagline"></div>
 <section id="screen"></section>
 <div id="notice" role="status"></div>
-<footer>TRAVEL OS v1.0.1 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
+<footer>TRAVEL OS v1.1 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
 </main>
 <nav><div class="navinner" id="nav"></div></nav>
 <dialog id="modal"></dialog>
@@ -138,6 +149,325 @@ function progress(v){
 function empty(en,ja){
  return `<div class="empty">${esc(tr(en,ja))}</div>`;
 }
+const placeDB=[];
+function addPlace(id,parent,en,ja,kana,code,currency,kind,aliases=""){
+ const p={id,parent,en,ja,kana,code,currency,kind,aliases};
+ placeDB.push(p);
+ return p;
+}
+const flag=code=>code&&/^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))):"";
+const regionData=[
+ ["JP","Japan","日本","にほん",""],
+ ["AS","Asia","アジア","あじあ","AF BD BT BN KH CN HK IN ID KZ KG LA MO MY MV MN MM NP KP PK PH SG KR LK TW TJ TH TL TM UZ VN"],
+ ["EU","Europe","ヨーロッパ","よーろっぱ","AL AD AT BY BE BA BG HR CY CZ DK EE FO FI FR DE GI GR GG HU IS IE IM IT JE XK LV LI LT LU MT MD MC ME NL MK NO PL PT RO RU SM RS SK SI ES SJ SE CH UA GB VA AX"],
+ ["NA","North America","北米","ほくべい","US CA MX BM GL PM"],
+ ["CA","Central America & Caribbean","中米・カリブ海","ちゅうべい かりぶかい","AI AG AW BS BB BZ BQ VG KY CR CU CW DM DO SV GD GP GT HT HN JM MQ MS NI PA PR BL KN LC MF VC SX TT TC VI"],
+ ["SA","South America","南米","なんべい","AR BO BR CL CO EC FK GF GY PY PE SR UY VE"],
+ ["OC","Oceania","オセアニア","おせあにあ","AS AU CK FJ PF GU KI MH FM NR NC NZ NU NF MP PW PG PN WS SB TK TO TV VU WF"],
+ ["ME","Middle East","中東","ちゅうとう","AM AZ BH GE IR IQ IL JO KW LB OM PS QA SA SY TR AE YE"],
+ ["AF","Africa","アフリカ","あふりか","DZ AO BJ BW BF BI CV CM CF TD KM CG CD DJ EG GQ ER SZ ET GA GM GH GN GW CI KE LS LR LY MG MW ML MR MU YT MA MZ NA NE NG RE RW SH ST SN SC SL SO ZA SS SD TZ TG TN UG EH ZM ZW"],
+ ["OT","Other territories","その他の地域","そのた","AQ BV IO CX CC TF HM GS UM"]
+];
+const currencyGroups={
+ EUR:"AD AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MC ME MT NL PT SI SK SM VA XK AX BL MF GP MQ GF RE YT PM TF",
+ USD:"US AS GU MP PR VI UM EC SV TL MH FM PW BQ VG TC IO",
+ JPY:"JP",GBP:"GB GG IM JE GS",CHF:"CH LI",CAD:"CA",AUD:"AU CX CC NF HM KI NR TV",NZD:"NZ CK NU PN TK",
+ INR:"IN BT",IDR:"ID",ARS:"AR",PHP:"PH",KRW:"KR",KPW:"KP",CNY:"CN",HKD:"HK",MOP:"MO",TWD:"TW",THB:"TH",VND:"VN",SGD:"SG",MYR:"MY",BND:"BN",KHR:"KH",LAK:"LA",MMK:"MM",BDT:"BD",NPR:"NP",PKR:"PK",LKR:"LK",MVR:"MV",AFN:"AF",KZT:"KZ",KGS:"KG",TJS:"TJ",TMT:"TM",UZS:"UZ",MNT:"MN",
+ NOK:"NO SJ BV",SEK:"SE",DKK:"DK FO GL",ISK:"IS",PLN:"PL",CZK:"CZ",HUF:"HU",RON:"RO",BGN:"",ALL:"AL",BAM:"BA",RSD:"RS",MKD:"MK",MDL:"MD",UAH:"UA",BYN:"BY",RUB:"RU",GIP:"GI",
+ MXN:"MX",BRL:"BR",CLP:"CL",COP:"CO",PEN:"PE",UYU:"UY",PYG:"PY",BOB:"BO",VES:"VE",GYD:"GY",SRD:"SR",FKP:"FK",BMD:"BM",
+ XCD:"AI AG DM GD MS KN LC VC",XCG:"CW SX",AWG:"AW",BSD:"BS",BBD:"BB",BZD:"BZ",KYD:"KY",CRC:"CR",CUP:"CU",DOP:"DO",GTQ:"GT",HTG:"HT",HNL:"HN",JMD:"JM",NIO:"NI",PAB:"PA",TTD:"TT",
+ FJD:"FJ",XPF:"PF NC WF",PGK:"PG",SBD:"SB",TOP:"TO",WST:"WS",VUV:"VU",
+ AED:"AE",SAR:"SA",QAR:"QA",OMR:"OM",KWD:"KW",BHD:"BH",JOD:"JO",ILS:"IL PS",LBP:"LB",IQD:"IQ",IRR:"IR",SYP:"SY",YER:"YE",TRY:"TR",AMD:"AM",AZN:"AZ",GEL:"GE",
+ ZAR:"ZA",EGP:"EG",MAD:"MA EH",DZD:"DZ",TND:"TN",LYD:"LY",SDG:"SD",SSP:"SS",ETB:"ET",ERN:"ER",DJF:"DJ",SOS:"SO",KES:"KE",UGX:"UG",TZS:"TZ",RWF:"RW",BIF:"BI",CDF:"CD",
+ XAF:"CM CF TD CG GQ GA",XOF:"BJ BF CI GW ML NE SN TG",NGN:"NG",GHS:"GH",GMD:"GM",GNF:"GN",LRD:"LR",SLE:"SL",CVE:"CV",MRU:"MR",AOA:"AO",ZMW:"ZM",MWK:"MW",MZN:"MZ",BWP:"BW",NAD:"NA",LSL:"LS",SZL:"SZ",MGA:"MG",MUR:"MU",SCR:"SC",KMF:"KM",STN:"ST",SHP:"SH",ZWG:"ZW"
+};
+const countryCurrency={};
+Object.entries(currencyGroups).forEach(([cur,codes])=>codes.split(" ").filter(Boolean).forEach(c=>countryCurrency[c]=cur));
+countryCurrency.BG="EUR";
+const aliases={
+ JP:"にほん にっぽん nihon nippon",
+ CN:"ちゅうごく china 中国",
+ KR:"かんこく korea 韓国",
+ KP:"きたちょうせん north korea",
+ TW:"たいわん taiwan",
+ HK:"ほんこん hong kong",
+ MO:"まかお macau",
+ GB:"いぎりす えいこく uk england britain 英国",
+ US:"あめりか べいこく usa 米国",
+ TR:"とるこ turkey",
+ EG:"えじぷと",
+ ZA:"みなみあふりか",
+ AE:"あらぶしゅちょうこくれんぽう uae",
+ CZ:"ちぇこ",
+ VA:"ばちかん",
+ CF:"ちゅうおうあふりか",
+ GQ:"せきどうぎにあ",
+ SS:"みなみすーだん",
+ EH:"にしさはら",
+ CD:"こんごみんしゅきょうわこく",
+ CG:"こんごきょうわこく",
+ NZ:"にゅーじーらんど",
+ FR:"furansu ふらんす",
+ AR:"aruzenchin あるぜんちん",
+ IN:"indo いんど",
+ ID:"indoneshia いんどねしあ"
+};
+const displayEN=new Intl.DisplayNames(["en"],{type:"region"});
+const displayJA=new Intl.DisplayNames(["ja"],{type:"region"});
+regionData.forEach(([key,en,ja,kana,codes])=>{
+ addPlace("region-"+key,"root",en,ja,kana,key==="JP"?"JP":"",key==="JP"?"JPY":"","region");
+ codes.split(" ").filter(Boolean).forEach(code=>{
+ addPlace("country-"+code,"region-"+key,displayEN.of(code),displayJA.of(code),aliases[code]||"",code,countryCurrency[code]||"","country",aliases[code]||"");
+ });
+});
+const japanAreas=[
+ ["Hokkaido","北海道","ほっかいどう",`Hokkaido|北海道|ほっかいどう|Sapporo:札幌:さっぽろ,Otaru:小樽:おたる,Hakodate:函館:はこだて,Furano:富良野:ふらの,Biei:美瑛:びえい,Niseko:ニセコ:にせこ`],
+ ["Tohoku","東北","とうほく",`Aomori|青森県|あおもり|Aomori City:青森市:あおもり,Hirosaki:弘前:ひろさき,Hachinohe:八戸:はちのへ,Oirase Gorge:奥入瀬渓流:おいらせけいりゅう,Lake Towada:十和田湖:とわだこ
+Iwate|岩手県|いわて|Morioka:盛岡:もりおか,Hiraizumi:平泉:ひらいずみ,Chusonji:中尊寺:ちゅうそんじ
+Miyagi|宮城県|みやぎ|Sendai:仙台:せんだい,Matsushima:松島:まつしま,Zao:蔵王:ざおう
+Akita|秋田県|あきた|Akita City:秋田市:あきた,Kakunodate:角館:かくのだて,Lake Tazawa:田沢湖:たざわこ
+Yamagata|山形県|やまがた|Yamagata City:山形市:やまがた,Ginzan Onsen:銀山温泉:ぎんざんおんせん,Yamadera:山寺:やまでら
+Fukushima|福島県|ふくしま|Aizuwakamatsu:会津若松:あいづわかまつ,Ouchi-juku:大内宿:おおうちじゅく,Lake Inawashiro:猪苗代湖:いなわしろこ`],
+ ["Kanto","関東","かんとう",`Ibaraki|茨城県|いばらき|Mito:水戸:みと,Hitachi Seaside Park:ひたち海浜公園:ひたちかいひんこうえん,Tsukuba:つくば:つくば
+Tochigi|栃木県|とちぎ|Nikko:日光:にっこう,Utsunomiya:宇都宮:うつのみや,Nasu:那須:なす,Toshogu Shrine:東照宮:とうしょうぐう
+Gunma|群馬県|ぐんま|Kusatsu Onsen:草津温泉:くさつおんせん,Ikaho:伊香保:いかほ,Takasaki:高崎:たかさき
+Saitama|埼玉県|さいたま|Warabi:蕨:わらび,Kawaguchi:川口:かわぐち,Omiya:大宮:おおみや,Kawagoe:川越:かわごえ,Chichibu:秩父:ちちぶ,Nagatoro:長瀞:ながとろ
+Chiba|千葉県|ちば|Narita:成田:なりた,Urayasu:浦安:うらやす,Tokyo Disneyland:東京ディズニーランド:とうきょうでぃずにーらんど,Tokyo DisneySea:東京ディズニーシー:とうきょうでぃずにーしー
+Tokyo|東京都|とうきょう|Shibuya:渋谷:しぶや,Shinjuku:新宿:しんじゅく,Harajuku:原宿:はらじゅく,Asakusa:浅草:あさくさ,Akihabara:秋葉原:あきはばら,Ueno:上野:うえの,Ginza:銀座:ぎんざ,Roppongi:六本木:ろっぽんぎ,Odaiba:お台場:おだいば,Tokyo Tower:東京タワー:とうきょうたわー,Tokyo Skytree:東京スカイツリー:とうきょうすかいつりー,Tokyo Station:東京駅:とうきょうえき,Sensoji:浅草寺:せんそうじ,Shibuya Crossing:渋谷スクランブル交差点:しぶやすくらんぶるこうさてん,Meiji Jingu:明治神宮:めいじじんぐう
+Kanagawa|神奈川県|かながわ|Yokohama:横浜:よこはま,Kamakura:鎌倉:かまくら,Enoshima:江の島:えのしま,Hakone:箱根:はこね,Minato Mirai:みなとみらい:みなとみらい`],
+ ["Chubu","中部","ちゅうぶ",`Niigata|新潟県|にいがた|Niigata City:新潟市:にいがた,Sado Island:佐渡島:さどがしま,Echigo Yuzawa:越後湯沢:えちごゆざわ
+Toyama|富山県|とやま|Toyama City:富山市:とやま,Tateyama:立山:たてやま,Kurobe Dam:黒部ダム:くろべだむ
+Ishikawa|石川県|いしかわ|Kanazawa:金沢:かなざわ,Kenrokuen:兼六園:けんろくえん,Noto:能登:のと
+Fukui|福井県|ふくい|Fukui City:福井市:ふくい,Tojinbo:東尋坊:とうじんぼう,Eiheiji:永平寺:えいへいじ
+Yamanashi|山梨県|やまなし|Mount Fuji:富士山:ふじさん,Lake Kawaguchi:河口湖:かわぐちこ,Kofu:甲府:こうふ
+Nagano|長野県|ながの|Matsumoto:松本:まつもと,Kamikochi:上高地:かみこうち,Karuizawa:軽井沢:かるいざわ,Hakuba:白馬:はくば
+Gifu|岐阜県|ぎふ|Gifu City:岐阜市:ぎふ,Gero Onsen:下呂温泉:げろおんせん,Takayama:高山:たかやま,Shirakawago:白川郷:しらかわごう,Gujo Hachiman:郡上八幡:ぐじょうはちまん
+Shizuoka|静岡県|しずおか|Shizuoka City:静岡市:しずおか,Atami:熱海:あたみ,Izu:伊豆:いず,Hamamatsu:浜松:はままつ,Mount Fuji:富士山:ふじさん
+Aichi|愛知県|あいち|Nagoya:名古屋:なごや,Toyota:豊田:とよた,Inuyama:犬山:いぬやま,Ghibli Park:ジブリパーク:じぶりぱーく`],
+ ["Kansai","関西","かんさい きんき",`Mie|三重県|みえ|Ise:伊勢:いせ,Ise Jingu:伊勢神宮:いせじんぐう,Toba:鳥羽:とば
+Shiga|滋賀県|しが|Lake Biwa:琵琶湖:びわこ,Hikone:彦根:ひこね,Otsu:大津:おおつ
+Kyoto|京都府|きょうと|Gion:祇園:ぎおん,Arashiyama:嵐山:あらしやま,Fushimi Inari Shrine:伏見稲荷大社:ふしみいなりたいしゃ,Kinkakuji:金閣寺:きんかくじ,Kiyomizu-dera:清水寺:きよみずでら,Kyoto Station:京都駅:きょうとえき
+Osaka|大阪府|おおさか|Umeda:梅田:うめだ,Namba:難波:なんば,Dotonbori:道頓堀:どうとんぼり,Osaka Castle:大阪城:おおさかじょう,Universal Studios Japan:USJ:ゆにばーさるすたじおじゃぱん,Shinsekai:新世界:しんせかい
+Hyogo|兵庫県|ひょうご|Kobe:神戸:こうべ,Himeji Castle:姫路城:ひめじじょう,Arima Onsen:有馬温泉:ありまおんせん,Awaji Island:淡路島:あわじしま
+Nara|奈良県|なら|Nara Park:奈良公園:ならこうえん,Todaiji:東大寺:とうだいじ,Kasuga Taisha:春日大社:かすがたいしゃ
+Wakayama|和歌山県|わかやま|Koyasan:高野山:こうやさん,Shirahama:白浜:しらはま,Kumano Kodo:熊野古道:くまのこどう`],
+ ["Chugoku","中国地方","ちゅうごく",`Tottori|鳥取県|とっとり|Tottori Sand Dunes:鳥取砂丘:とっとりさきゅう,Daisen:大山:だいせん
+Shimane|島根県|しまね|Izumo Taisha:出雲大社:いずもたいしゃ,Matsue:松江:まつえ
+Okayama|岡山県|おかやま|Kurashiki:倉敷:くらしき,Korakuen:後楽園:こうらくえん
+Hiroshima|広島県|ひろしま|Hiroshima City:広島市:ひろしま,Miyajima:宮島:みやじま,Itsukushima Shrine:厳島神社:いつくしまじんじゃ,Onomichi:尾道:おのみち
+Yamaguchi|山口県|やまぐち|Shimonoseki:下関:しものせき,Hagi:萩:はぎ,Akiyoshidai:秋吉台:あきよしだい`],
+ ["Shikoku","四国","しこく",`Tokushima|徳島県|とくしま|Naruto:鳴門:なると,Iya Valley:祖谷渓:いやけい
+Kagawa|香川県|かがわ|Takamatsu:高松:たかまつ,Naoshima:直島:なおしま,Shodoshima:小豆島:しょうどしま
+Ehime|愛媛県|えひめ|Matsuyama:松山:まつやま,Dogo Onsen:道後温泉:どうごおんせん,Imabari:今治:いまばり
+Kochi|高知県|こうち|Kochi City:高知市:こうち,Katsurahama:桂浜:かつらはま,Shimanto River:四万十川:しまんとがわ`],
+ ["Kyushu & Okinawa","九州・沖縄","きゅうしゅう おきなわ",`Fukuoka|福岡県|ふくおか|Hakata:博多:はかた,Tenjin:天神:てんじん,Dazaifu:太宰府:だざいふ,Itoshima:糸島:いとしま
+Saga|佐賀県|さが|Karatsu:唐津:からつ,Arita:有田:ありた,Ureshino:嬉野:うれしの
+Nagasaki|長崎県|ながさき|Nagasaki City:長崎市:ながさき,Huis Ten Bosch:ハウステンボス:はうすてんぼす,Gunkanjima:軍艦島:ぐんかんじま
+Kumamoto|熊本県|くまもと|Kumamoto Castle:熊本城:くまもとじょう,Mount Aso:阿蘇山:あそさん,Kurokawa Onsen:黒川温泉:くろかわおんせん
+Oita|大分県|おおいた|Beppu:別府:べっぷ,Yufuin:由布院:ゆふいん,Usa Shrine:宇佐神宮:うさじんぐう
+Miyazaki|宮崎県|みやざき|Takachiho Gorge:高千穂峡:たかちほきょう,Aoshima:青島:あおしま
+Kagoshima|鹿児島県|かごしま|Sakurajima:桜島:さくらじま,Yakushima:屋久島:やくしま,Ibusuki:指宿:いぶすき
+Okinawa|沖縄県|おきなわ|Naha:那覇:なは,Miyako Island:宮古島:みやこじま,Ishigaki Island:石垣島:いしがきじま,Churaumi Aquarium:美ら海水族館:ちゅらうみすいぞくかん,Shuri Castle:首里城:しゅりじょう`]
+];
+const romajiAliases={
+ "Tokyo":"toukyou tokyou",
+ "Kyoto":"kyouto",
+ "Osaka":"oosaka ohsaka",
+ "Hokkaido":"hokkaidou",
+ "Oita":"ooita",
+ "Tohoku":"touhoku",
+ "Chubu":"chuubu",
+ "Chugoku":"chuugoku",
+ "Kanto":"kantou",
+ "Kyushu & Okinawa":"kyuushuu",
+ "Shibuya":"sibuya",
+ "Dotonbori":"doutonbori",
+ "Kobe":"koube",
+ "Omiya":"oomiya"
+};
+japanAreas.forEach(([en,ja,kana,lines],i)=>{
+ const areaId="area-"+i;
+ addPlace(areaId,"region-JP",en,ja,kana,"JP","JPY","area",romajiAliases[en]||"");
+ lines.trim().split("\n").forEach(line=>{
+ const [pen,pja,pkana,places]=line.split("|");
+ const prefId="pref-"+pen;
+ addPlace(prefId,areaId,pen,pja,pkana,"JP","JPY","prefecture",romajiAliases[pen]||"");
+ (places||"").split(",").filter(Boolean).forEach((s,j)=>{
+ const [n,jp,k]=s.split(":");
+ addPlace(prefId+"-"+j,prefId,n,jp,k,"JP","JPY","place",romajiAliases[n]||"");
+ });
+ });
+});
+const overseasPlaces={
+ FR:"Paris:パリ:ぱり,Lyon:リヨン:りよん,Nice:ニース:にーす,Marseille:マルセイユ:まるせいゆ,Bordeaux:ボルドー:ぼるどー,Eiffel Tower:エッフェル塔:えっふぇるとう,Louvre Museum:ルーブル美術館:るーぶるびじゅつかん,Mont Saint-Michel:モンサンミッシェル:もんさんみっしぇる,Versailles:ベルサイユ:べるさいゆ",
+ AR:"Buenos Aires:ブエノスアイレス:ぶえのすあいれす,Mendoza:メンドーサ:めんどーさ,Patagonia:パタゴニア:ぱたごにあ,Iguazu Falls:イグアスの滝:いぐあすのたき,Bariloche:バリローチェ:ばりろーちぇ,Ushuaia:ウシュアイア:うしゅあいあ",
+ IN:"Delhi:デリー:でりー,Mumbai:ムンバイ:むんばい,Jaipur:ジャイプール:じゃいぷーる,Agra:アグラ:あぐら,Taj Mahal:タージマハル:たーじまはる,Varanasi:バラナシ:ばらなし,Goa:ゴア:ごあ,Bengaluru:ベンガルール:べんがるーる",
+ ID:"Jakarta:ジャカルタ:じゃかるた,Bali:バリ島:ばりとう,Ubud:ウブド:うぶど,Yogyakarta:ジョグジャカルタ:じょぐじゃかるた,Borobudur:ボロブドゥール:ぼろぶどぅーる,Lombok:ロンボク島:ろんぼくとう",
+ PH:"Manila:マニラ:まにら,Cebu:セブ:せぶ,Boracay:ボラカイ:ぼらかい,Palawan:パラワン:ぱらわん,El Nido:エルニド:えるにど",
+ NO:"Oslo:オスロ:おすろ,Bergen:ベルゲン:べるげん,Tromso:トロムソ:とろむそ,Lofoten:ロフォーテン:ろふぉーてん",
+ GB:"London:ロンドン:ろんどん,Edinburgh:エディンバラ:えでぃんばら,Oxford:オックスフォード:おっくすふぉーど,Big Ben:ビッグベン:びっぐべん",
+ IT:"Rome:ローマ:ろーま,Venice:ベネチア:べねちあ,Florence:フィレンツェ:ふぃれんつぇ,Milan:ミラノ:みらの,Colosseum:コロッセオ:ころっせお",
+ ES:"Madrid:マドリード:まどりーど,Barcelona:バルセロナ:ばるせろな,Seville:セビリア:せびりあ,Sagrada Familia:サグラダファミリア:さぐらだふぁみりあ",
+ DE:"Berlin:ベルリン:べるりん,Munich:ミュンヘン:みゅんへん,Frankfurt:フランクフルト:ふらんくふると",
+ US:"New York:ニューヨーク:にゅーよーく,Los Angeles:ロサンゼルス:ろさんぜるす,San Francisco:サンフランシスコ:さんふらんしすこ,Hawaii:ハワイ:はわい,Las Vegas:ラスベガス:らすべがす,Grand Canyon:グランドキャニオン:ぐらんどきゃにおん",
+ CA:"Toronto:トロント:とろんと,Vancouver:バンクーバー:ばんくーばー,Montreal:モントリオール:もんとりおーる,Banff:バンフ:ばんふ",
+ AU:"Sydney:シドニー:しどにー,Melbourne:メルボルン:めるぼるん,Gold Coast:ゴールドコースト:ごーるどこーすと",
+ NZ:"Auckland:オークランド:おーくらんど,Queenstown:クイーンズタウン:くいーんずたうん",
+ KR:"Seoul:ソウル:そうる,Busan:釜山:ぷさん,Jeju:済州島:ちぇじゅとう",
+ CN:"Beijing:北京:ぺきん,Shanghai:上海:しゃんはい,Great Wall:万里の長城:ばんりのちょうじょう",
+ TW:"Taipei:台北:たいぺい,Jiufen:九份:きゅうふん,Tainan:台南:たいなん",
+ TH:"Bangkok:バンコク:ばんこく,Chiang Mai:チェンマイ:ちぇんまい,Phuket:プーケット:ぷーけっと",
+ VN:"Hanoi:ハノイ:はのい,Ho Chi Minh City:ホーチミン:ほーちみん,Da Nang:ダナン:だなん",
+ SG:"Marina Bay:マリーナベイ:まりーなべい,Sentosa:セントーサ:せんとーさ",
+ MY:"Kuala Lumpur:クアラルンプール:くあらるんぷーる,Penang:ペナン:ぺなん",
+ BR:"Rio de Janeiro:リオデジャネイロ:りおでじゃねいろ,Sao Paulo:サンパウロ:さんぱうろ",
+ PE:"Cusco:クスコ:くすこ,Machu Picchu:マチュピチュ:まちゅぴちゅ,Lima:リマ:りま",
+ EG:"Cairo:カイロ:かいろ,Giza:ギザ:ぎざ,Luxor:ルクソール:るくそーる",
+ AE:"Dubai:ドバイ:どばい,Abu Dhabi:アブダビ:あぶだび",
+ TR:"Istanbul:イスタンブール:いすたんぶーる,Cappadocia:カッパドキア:かっぱどきあ",
+ MX:"Mexico City:メキシコシティ:めきしこしてぃ,Cancun:カンクン:かんくん",
+ PT:"Lisbon:リスボン:りすぼん,Porto:ポルト:ぽると",
+ GR:"Athens:アテネ:あてね,Santorini:サントリーニ:さんとりーに",
+ CH:"Zurich:チューリッヒ:ちゅーりっひ,Interlaken:インターラーケン:いんたーらーけん",
+ NL:"Amsterdam:アムステルダム:あむすてるだむ",
+ FI:"Helsinki:ヘルシンキ:へるしんき",
+ SE:"Stockholm:ストックホルム:すとっくほるむ",
+ DK:"Copenhagen:コペンハーゲン:こぺんはーげん",
+ IS:"Reykjavik:レイキャビク:れいきゃびく",
+ NP:"Kathmandu:カトマンズ:かとまんず,Pokhara:ポカラ:ぽから",
+ LK:"Colombo:コロンボ:ころんぼ,Sigiriya:シーギリヤ:しーぎりや",
+ KH:"Siem Reap:シェムリアップ:しぇむりあっぷ,Angkor Wat:アンコールワット:あんこーるわっと",
+ MA:"Marrakech:マラケシュ:まらけしゅ,Casablanca:カサブランカ:かさぶらんか",
+ ZA:"Cape Town:ケープタウン:けーぷたうん"
+};
+Object.entries(overseasPlaces).forEach(([code,items])=>{
+ items.split(",").forEach((s,i)=>{
+ const [en,ja,kana]=s.split(":");
+ addPlace("place-"+code+"-"+i,"country-"+code,en,ja,kana,code,countryCurrency[code]||"","place");
+ });
+});
+const placeMap=new Map(placeDB.map(p=>[p.id,p]));
+const childrenMap=new Map();
+placeDB.forEach(p=>{
+ if(!childrenMap.has(p.parent))childrenMap.set(p.parent,[]);
+ childrenMap.get(p.parent).push(p);
+});
+function placeName(p){return tr(p.en,p.ja)}
+function normalize(s){
+ return String(s||"").normalize("NFKC").toLowerCase()
+ .replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))
+ .normalize("NFD").replace(/[\u0300-\u036f]/g,c=>c==="\u3099"||c==="\u309a"?c:"").normalize("NFC").trim();
+}
+function placePath(p){
+ const path=[];
+ let node=placeMap.get(p.parent);
+ while(node){
+ path.unshift(placeName(node));
+ node=placeMap.get(node.parent);
+ }
+ return path.join(" / ");
+}
+function searchScore(p,q){
+ const names=[p.en,p.ja,p.kana,p.aliases].filter(Boolean).flatMap(x=>[normalize(x),...normalize(x).split(/\s+/)]);
+ if(names.some(n=>n===q))return 0;
+ if(names.some(n=>n.startsWith(q)))return 1;
+ if(names.some(n=>n.includes(q)))return 2;
+ return 99;
+}
+function sortedPlaces(list){
+ return [...list].sort((a,b)=>
+ tr(a.en,a.kana||a.ja).localeCompare(tr(b.en,b.kana||b.ja),state.lang==="ja"?"ja":"en"));
+}
+let pickerParent="root",picked=[];
+function pickerHTML(){
+ return `<div class="destination-search"><label>${tr("Destination","旅行先")}</label><input id="destinationSearch" type="search" autocomplete="off" placeholder="${tr("Search destinations...","旅行先を検索…")}"></div>
+ <div id="selectedPlaces" class="chips"></div>
+ <div id="destinationBreadcrumb"></div>
+ <div id="destinationList" class="destination-list"></div>
+ <small>${tr("Tap a place to explore. Tap + to select.","地名を押すと詳細表示。＋で旅行先を選択。")}</small>`;
+}
+function updateDestinationPicker(){
+ const input=$("destinationSearch");
+ if(!input)return;
+ const q=normalize(input.value);
+ let list=[];
+ if(q){
+ list=placeDB.filter(p=>searchScore(p,q)<99).sort((a,b)=>searchScore(a,q)-searchScore(b,q)||placeName(a).localeCompare(placeName(b),state.lang));
+ }else{
+ list=childrenMap.get(pickerParent)||[];
+ if(pickerParent!=="root"&&!pickerParent.startsWith("area-")&&pickerParent!=="region-JP")list=sortedPlaces(list);
+ }
+ $("selectedPlaces").innerHTML=picked.map((p,i)=>`<button type="button" class="chip" data-remove-place="${i}">${esc(flag(p.code)+" "+placeName(p))} ×</button>`).join("");
+ const parent=placeMap.get(pickerParent);
+ $("destinationBreadcrumb").innerHTML=q?`${tr("Search results","検索結果")} (${list.length})`:parent?`<button type="button" class="mini" data-place-back="1">‹ ${tr("Back","戻る")}</button> ${esc(placePath(parent)?placePath(parent)+" / ":"")}${esc(placeName(parent))}`:tr("SELECT A REGION","地域を選択");
+ $("destinationList").innerHTML=list.map(p=>{
+ const selected=picked.some(x=>x.id===p.id);
+ const hasChildren=(childrenMap.get(p.id)||[]).length>0;
+ const canSelect=p.kind!=="region"||p.id==="region-JP";
+ const sub=tr(p.ja,p.en)+(p.kana&&p.kind!=="country"?" · "+p.kana:"");
+ return `<div class="destination-row">
+ <button type="button" class="destination-main" data-place-id="${esc(p.id)}">
+ ${esc(flag(p.code)||"")} ${esc(placeName(p))} ${hasChildren?"›":""}
+ <small>${esc(sub)}</small>${q?`<small>${esc(placePath(p))}</small>`:""}
+ </button>
+ ${canSelect?`<button type="button" class="add-place ${selected?"selected":""}" data-select-place="${esc(p.id)}">${selected?"✓":"+"}</button>`:""}
+ </div>`;
+ }).join("");
+ if(q)$("destinationList").innerHTML+=`<button type="button" class="full" data-custom-place="1">+ ${esc(tr("Use","使用する"))} “${esc(input.value.trim())}”</button>`;
+}
+function togglePlace(p){
+ const i=picked.findIndex(x=>x.id===p.id);
+ if(i>=0)picked.splice(i,1);
+ else picked.push(p);
+ syncPlaceFields();
+ updateDestinationPicker();
+}
+function syncPlaceFields(){
+ const form=$("modalForm");
+ if(!form)return;
+ const name=form.elements.namedItem("name");
+ const currency=form.elements.namedItem("currency");
+ const suggested=picked.map(placeName).join(" / ");
+ if(name){
+ if(!name.value||name.dataset.autoName===name.value){
+ name.value=suggested.slice(0,200);
+ name.dataset.autoName=name.value;
+ }
+ }
+ if(currency&&picked.length&&picked[0].currency&&currency.querySelector(`option[value="${picked[0].currency}"]`)){
+ if(!currency.dataset.manual)currency.value=picked[0].currency;
+ }
+}
+document.addEventListener("input",e=>{
+ if(e.target.id==="destinationSearch")updateDestinationPicker();
+});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-place-id],[data-select-place],[data-remove-place],[data-place-back],[data-custom-place]");
+ if(!b)return;
+ if(b.hasAttribute("data-remove-place")){
+ picked.splice(Number(b.dataset.removePlace),1);
+ syncPlaceFields();updateDestinationPicker();return;
+ }
+ if(b.hasAttribute("data-place-back")){
+ pickerParent=placeMap.get(pickerParent)?.parent||"root";
+ $("destinationSearch").value="";
+ updateDestinationPicker();return;
+ }
+ if(b.hasAttribute("data-custom-place")){
+ const v=$("destinationSearch").value.trim();
+ if(v)togglePlace({id:"custom-"+v.toLowerCase(),en:v,ja:v,kana:"",code:"",currency:"",kind:"custom"});
+ $("destinationSearch").value="";
+ updateDestinationPicker();return;
+ }
+ const p=placeMap.get(b.dataset.selectPlace||b.dataset.placeId);
+ if(!p)return;
+ if(b.dataset.selectPlace){togglePlace(p);return}
+ if((childrenMap.get(p.id)||[]).length){
+ pickerParent=p.id;
+ $("destinationSearch").value="";
+ updateDestinationPicker();
+ }else togglePlace(p);
+});
 function render(){
  document.documentElement.lang=state.lang;
  document.body.classList.toggle("light",state.theme==="light");
@@ -164,9 +494,11 @@ function overview(t){
  const cost=spent(t),limit=Number(t.budget)||0,bp=limit?Math.round(cost/limit*100):0;
  const d=t.start?days(today(),t.start):null;
  const countdown=d===null?"—":d>0?d+" "+tr(d===1?"day":"days","日"):d===0?tr("Today","今日"):t.end&&days(today(),t.end)<0?tr("Completed","旅行終了"):tr("In progress","旅行中");
+ const destinations=Array.isArray(t.destinations)?t.destinations:[];
  return `<div class="card">
  <div class="row between"><div class="eyebrow">${tr("YOUR NEXT ADVENTURE","あなたの旅行")}</div>${btn(tr("Edit","編集"),'data-action="editTrip"',"mini")}</div>
  <div class="hero">${esc(t.name)}</div>
+ ${destinations.length?`<div class="chips">${destinations.map(p=>`<span class="chip" style="background:var(--input);border-radius:8px">${esc(flag(p.code)+" "+placeName(p))}</span>`).join("")}</div>`:""}
  <p class="muted">${esc(dateText(t.start))} — ${esc(dateText(t.end))}</p>
  <div class="eyebrow">${tr("UNTIL DEPARTURE","出発まで")}</div>
  <div class="metric">${esc(countdown)}</div>
@@ -230,23 +562,30 @@ function field(label,name,value="",type="text",extra=""){
  return `<label>${esc(label)}</label><input type="${type}" name="${name}" value="${esc(value)}" ${extra}>`;
 }
 function tripDialog(t){
- const currencies=["USD","JPY","EUR","GBP","PHP","KRW","THB","TWD","SGD","AUD","CAD","CNY","HKD","IDR","VND","MYR","INR","CHF","NZD","MXN"];
  const old=t||{};
+ const currencies=[...new Set(["USD","JPY","EUR","GBP","PHP","KRW","THB","TWD","SGD","AUD","CAD","CNY","HKD","IDR","VND","MYR","INR","CHF","NZD","MXN",...Object.keys(currencyGroups),...(old.currency?[old.currency]:[])])];
+ pickerParent="root";
+ picked=Array.isArray(old.destinations)?old.destinations.map(p=>({...p})):[];
  dialog(tr(t?"Edit trip":"Create a trip",t?"旅行を編集":"旅行を登録"),
+ pickerHTML()+
  field(tr("Destination or trip name","行き先・旅行名"),"name",old.name,"text","required maxlength='200'")+
  `<div class="grid"><div>${field(tr("Departure","出発日"),"start",old.start,"date","required")}</div><div>${field(tr("Return","帰着日"),"end",old.end,"date")}</div></div>`+
- `<label>${tr("Currency","通貨")}</label><select name="currency">${currencies.map(c=>`<option ${c===(old.currency||"USD")?"selected":""}>${c}</option>`).join("")}</select>`+
+ `<label>${tr("Currency","通貨")}</label><select name="currency">${currencies.map(c=>`<option value="${esc(c)}" ${c===(old.currency||"USD")?"selected":""}>${esc(c)}</option>`).join("")}</select>`+
  field(tr("Total budget","総予算"),"budget",old.budget??0,"number","min='0' step='0.01' required")+
  `<label>${tr("Notes","メモ")}</label><textarea name="notes">${esc(old.notes)}</textarea>`,
  f=>{
  if(f.end&&f.end<f.start){alert(tr("Return must be on or after departure.","帰着日は出発日以降にしてください。"));return false}
  if(!f.name.trim())return false;
  if(t&&t.currency!==f.currency&&t.expenses.length&&!confirm(tr("Changing currency does not convert existing amounts. Continue?","通貨を変更しても登録済みの金額は換算されません。続けますか？")))return false;
- const values={...f,name:f.name.trim(),budget:Number(f.budget)};
+ const values={...f,name:f.name.trim(),budget:Number(f.budget),destinations:picked.map(p=>({...p}))};
  if(t)Object.assign(t,values);
  else{const n={id:uid(),...values,packing:[],expenses:[],itinerary:[]};state.trips.push(n);state.active=n.id}
  tab="overview";
  });
+ const currency=$("modalForm").elements.namedItem("currency");
+ if(t)currency.dataset.manual="1";
+ currency.addEventListener("change",()=>currency.dataset.manual="1");
+ updateDestinationPicker();
 }
 function activityDialog(x){
  const t=trip(),old=x||{};
