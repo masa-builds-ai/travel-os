@@ -72,7 +72,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;letter-spacing:1px;ma
 <div class="eyebrow" id="tagline"></div>
 <section id="screen"></section>
 <div id="notice" role="status"></div>
-<footer>TRAVEL OS v1.0 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
+<footer>TRAVEL OS v1.0.1 · DAY 4/100<br><br>BUILD. LEARN. REPEAT.</footer>
 </main>
 <nav><div class="navinner" id="nav"></div></nav>
 <dialog id="modal"></dialog>
@@ -142,7 +142,7 @@ function render(){
  document.documentElement.lang=state.lang;
  document.body.classList.toggle("light",state.theme==="light");
  document.querySelector('meta[name="theme-color"]').content=state.theme==="light"?"#f1f4f7":"#101216";
- $("lang").textContent=state.lang==="en"?"日本語":"EN";
+ $("lang").textContent=state.lang==="en"?"JP":"EN";
  $("theme").textContent=state.theme==="dark"?tr("Light","ライト"):tr("Dark","ダーク");
  $("tagline").textContent=tr("YOUR ENTIRE TRIP, IN ONE PLACE.","旅行に必要なすべてを、ひとつの場所で。");
  const tabs=[["overview",tr("Overview","概要")],["packing",tr("Packing","持ち物")],["budget",tr("Budget","予算")],["itinerary",tr("Itinerary","旅程")],["settings",tr("Settings","設定")]];
@@ -212,7 +212,7 @@ function itinerary(t){
  <div class="card">${list.length?list.map((x,i)=>`${i===0||list[i-1].date!==x.date?`<div class="eyebrow" style="margin-top:15px">${esc(dateText(x.date))}</div>`:""}<div class="entry"><div class="grow"><small>${esc(x.time||"")}</small><p style="font-size:16px;color:var(--text);font-weight:700">${esc(x.name)}</p><p>${esc(x.location||"")}</p>${x.notes?`<p style="white-space:pre-wrap">${esc(x.notes)}</p>`:""}</div>${itemButtons("itinerary",x.id)}</div>`).join(""):empty("No activities yet.","予定が未登録です。")}</div>`;
 }
 function settings(){
- return `<div class="card"><h2>${tr("Settings","設定")}</h2><div class="entry between"><span>${tr("Language","言語")}</span>${btn(state.lang==="en"?"日本語":"English",'data-action="language"')}</div><div class="entry between"><span>${tr("Appearance","表示モード")}</span>${btn(state.theme==="dark"?tr("Light","ライト"):tr("Dark","ダーク"),'data-action="theme"')}</div></div>
+ return `<div class="card"><h2>${tr("Settings","設定")}</h2><div class="entry between"><span>${tr("Language","言語")}</span>${btn(state.lang==="en"?"JP":"EN",'data-action="language"')}</div><div class="entry between"><span>${tr("Appearance","表示モード")}</span>${btn(state.theme==="dark"?tr("Light","ライト"):tr("Dark","ダーク"),'data-action="theme"')}</div></div>
  <div class="card"><h2>${tr("My Trips","旅行一覧")}</h2>${state.trips.map(t=>`<div class="entry"><div class="grow"><strong>${esc(t.name)}</strong><p>${esc(dateText(t.start))}</p></div><button class="mini" data-action="openTrip" data-id="${esc(t.id)}">${tr("Open","開く")}</button><button class="mini danger" data-action="deleteTrip" data-id="${esc(t.id)}">${tr("Delete","削除")}</button></div>`).join("")}${btn(tr("+ Create a trip","+ 旅行を登録"),'data-action="newTrip"',"primary full")}</div>
  <div class="card"><h2>${tr("Backup","バックアップ")}</h2><p class="muted">${tr("Export your data before clearing browser storage or changing devices.","ブラウザのデータ削除や機種変更前にバックアップしてください。")}</p>${btn(tr("Export data","データ書き出し"),'data-action="export"',"full")}${btn(tr("Restore data","データ復元"),'data-action="restore"',"full")}</div>`;
 }
